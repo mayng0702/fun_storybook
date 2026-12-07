@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -32,6 +33,16 @@
   .toc button b{display:block;font-size:15px}
   .toc button span{font-size:12px;color:#888}
   @media(min-width:700px){.toc{grid-template-columns:repeat(3,1fr)}}
+
+  /* === 打印時自動 A4 === */
+  @media print{
+    body{background:#fff}
+    .topbar,.progress,.controls,.dots,.toc,.book > p{display:none !important}
+    .book{max-width:none;margin:0;padding:0}
+    .page-card{box-shadow:none;border-radius:0;min-height:0}
+    .page-info{display:none}
+    .page-card img{max-height:none}
+  }
 </style>
 </head>
 <body>
@@ -55,8 +66,8 @@
     <button class="btn btn-next" id="nextBtn" onclick="nextPage()">下一頁 →</button>
   </div>
   <div class="controls">
-    <button class="btn btn-print" onclick="printCurrent()">🖨️ 打印呢一頁</button>
-    <button class="btn btn-print" style="background:#FF9F45" onclick="printAllBook()">🖨️ 打印成套 47 頁</button>
+    <button class="btn btn-print" onclick="printCurrent()">🖨️ 打印呢一頁 - 自動 A4</button>
+    <button class="btn btn-print" style="background:#FF9F45" onclick="printAllBook()">🖨️ 打印成套 47 頁 - 自動 A4</button>
   </div>
 
   <div class="dots" id="dots"></div>
@@ -68,28 +79,24 @@
 const PAGES = [
   {file:'00-COVER.jpg', title:'封面 - 開心學中英', desc:'Chinese & English Workbook | 44 張工作紙'},
   {file:'01-CONTENTS.jpg', title:'目錄 Contents', desc:'㩒下面分類可以直接跳去嗰一章'},
-  // 中文 - 動物
-  {file:'CN-貓.jpg', title:'貓 maau1', desc:'動物 1/6 | 描一描 + 圈一圈 + 塗色'},
+  {file:'CN-貓.jpg', title:'貓 maau1', desc:'動物 1/6'},
   {file:'CN-狗.jpg', title:'狗 gau2', desc:'動物 2/6'},
   {file:'CN-兔.jpg', title:'兔 tou3', desc:'動物 3/6'},
   {file:'CN-豬.jpg', title:'豬 zyu1', desc:'動物 4/6 | 正字 豬'},
   {file:'CN-虎.jpg', title:'虎 fu2', desc:'動物 5/6'},
   {file:'CN-獅.jpg', title:'獅 si1', desc:'動物 6/6 | 正字 獅'},
-  // 中文 - 生果
   {file:'CN-蘋果.jpg', title:'蘋果 ping4 gwo2', desc:'生果 1/6 | 正字 蘋果'},
   {file:'CN-橙.jpg', title:'橙 caang2', desc:'生果 2/6'},
   {file:'CN-提子.jpg', title:'提子 tai4 zi2', desc:'生果 3/6'},
   {file:'CN-香蕉.jpg', title:'香蕉 hoeng1 ziu1', desc:'生果 4/6'},
   {file:'CN-西瓜.jpg', title:'西瓜 sai1 gwaa1', desc:'生果 5/6'},
   {file:'CN-士多啤梨.jpg', title:'士多啤梨 si6 do1 be1 lei2', desc:'生果 6/6'},
-  // 中文 - 顏色數字
   {file:'CN-紅色.jpg', title:'紅色 hung4 sik1', desc:'顏色 1/3 | 正字 紅色'},
   {file:'CN-黃色.jpg', title:'黃色 wong4 sik1', desc:'顏色 2/3 | 正字 黃色'},
   {file:'CN-藍色.jpg', title:'藍色 laam4 sik1', desc:'顏色 3/3 | 正字 藍色'},
   {file:'CN-一.jpg', title:'一 jat1', desc:'數字 1/3'},
   {file:'CN-二.jpg', title:'二 ji6', desc:'數字 2/3'},
   {file:'CN-三.jpg', title:'三 saam1', desc:'數字 3/3'},
-  // 英文 A-Z - 檔名已改做 A.jpg, B.jpg ... Z.jpg，唔再有 EN-
   {file:'A.jpg', title:'A - Apple', desc:'英文 A-Z 1/26 | Phonics'},
   {file:'B.jpg', title:'B - Banana', desc:'英文 A-Z 2/26'},
   {file:'C.jpg', title:'C - Cat', desc:'英文 A-Z 3/26'},
@@ -124,7 +131,6 @@ let idx = 0;
 function render(){
   const p = PAGES[idx];
   document.getElementById('pageImg').src = p.file;
-  document.getElementById('pageImg').onerror = function(){ this.src = 'https://via.placeholder.com/800x1100?text=' + encodeURIComponent(p.title); };
   document.getElementById('pageTitle').textContent = p.title;
   document.getElementById('pageDesc').textContent = p.desc;
   document.getElementById('pageLabel').textContent = '第 ' + (idx+1) + ' / ' + PAGES.length + ' 頁';
@@ -136,11 +142,9 @@ function render(){
   window.scrollTo({top:0, behavior:'smooth'});
   try{ localStorage.setItem('storybook_idx', idx); }catch(e){}
 }
-
 function nextPage(){ if(idx < PAGES.length-1){ idx++; render(); } }
 function prevPage(){ if(idx > 0){ idx--; render(); } }
 function goTo(i){ idx = i; render(); }
-
 document.addEventListener('keydown', e=>{
   if(e.key==='ArrowRight') nextPage();
   if(e.key==='ArrowLeft') prevPage();
@@ -153,18 +157,38 @@ document.addEventListener('touchend', e=>{
   if(dx > 50) prevPage();
 });
 
+/* ===== 打印 - 自動 A4 ===== */
+function makePrintDoc(pages){
+  const imgs = pages.map(p=>`<div class="p"><img src="${p.file}"></div>`).join('');
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>打印 - 開心學中英</title><style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    @page{size:A4 portrait;margin:0}
+    html,body{width:210mm;height:297mm}
+    .p{width:210mm;height:297mm;page-break-after:always;break-after:page;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fff}
+    .p:last-child{page-break-after:auto;break-after:auto}
+    .p img{width:210mm;height:297mm;object-fit:contain;display:block}
+    @media print{ html,body{width:210mm;height:297mm} }
+  </style></head><body>${imgs}<script>
+    let loaded=0; const total=document.images.length;
+    if(total===0) setTimeout(()=>window.print(),300);
+    Array.from(document.images).forEach(img=>{
+      if(img.complete) { loaded++; if(loaded>=total) setTimeout(()=>window.print(),300); }
+      else { img.onload=()=>{ loaded++; if(loaded>=total) setTimeout(()=>window.print(),300); }; img.onerror=()=>{ loaded++; if(loaded>=total) setTimeout(()=>window.print(),300); }; }
+    });
+  <\/script></body></html>`;
+}
+
 function printCurrent(){
   const win = window.open('', '_blank');
   if(!win){ alert('請允許彈出式視窗'); return; }
-  win.document.write(`<html><head><title>打印</title><style>@page{size:A4 portrait;margin:0} img{width:210mm;height:297mm;object-fit:contain}</style></head><body><img src="${PAGES[idx].file}" onload="setTimeout(()=>window.print(),300)"></body></html>`);
+  win.document.write(makePrintDoc([PAGES[idx]]));
   win.document.close();
 }
 
 function printAllBook(){
   const win = window.open('', '_blank');
   if(!win){ alert('請允許彈出式視窗'); return; }
-  const imgs = PAGES.map(p=>`<div style="page-break-after:always"><img src="${p.file}" style="width:210mm;height:297mm;object-fit:contain"></div>`).join('');
-  win.document.write(`<html><head><title>打印成套</title><style>@page{size:A4 portrait;margin:0}</style></head><body>${imgs}<script>window.onload=()=>setTimeout(()=>window.print(),800)<\/script></body></html>`);
+  win.document.write(makePrintDoc(PAGES));
   win.document.close();
 }
 
@@ -177,7 +201,6 @@ const TOC = [
   {t:'🏆 獎勵頁', s:'p.47', i:46},
 ];
 document.getElementById('toc').innerHTML = TOC.map(c=>`<button onclick="goTo(${c.i})"><b>${c.t}</b><span>${c.s} | 㩒入去</span></button>`).join('');
-
 try{ const saved = parseInt(localStorage.getItem('storybook_idx')); if(!isNaN(saved)) idx = saved; }catch(e){}
 render();
 </script>
