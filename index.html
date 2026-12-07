@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>開心學中英 - 故事書</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif}
+  body{background:#FFE8E8;min-height:100vh;display:flex;flex-direction:column}
+  .topbar{background:#FF6B6B;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:10}
+  .topbar b{font-size:17px}
+  .topbar span{font-size:13px;opacity:.9}
+  .progress{height:6px;background:#FFD6D6}
+  .progress i{display:block;height:100%;background:#FFD93D;transition:width .3s}
+  .book{flex:1;max-width:820px;width:100%;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+  .page-card{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.12);min-height:520px;display:flex;flex-direction:column}
+  .page-card img{width:100%;flex:1;object-fit:contain;background:#fff;max-height:620px;cursor:pointer}
+  .page-info{padding:14px 16px;border-top:1px solid #eee}
+  .page-info h2{font-size:22px}
+  .page-info p{color:#666;font-size:14px;margin-top:4px;line-height:1.5}
+  .controls{display:flex;gap:10px;align-items:center}
+  .btn{flex:1;border:0;border-radius:999px;padding:14px;font-size:16px;font-weight:700;cursor:pointer}
+  .btn-prev{background:#fff}
+  .btn-next{background:#FFD93D}
+  .btn-print{background:#6BCB77;color:#fff}
+  .btn:disabled{opacity:.35}
+  .dots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .dot{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #FFB3B3;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .dot.active{background:#FF6B6B;color:#fff;border-color:#FF6B6B}
+  .toc{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .toc button{border:0;background:#fff;border-radius:14px;padding:12px;text-align:left;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .toc button b{display:block;font-size:15px}
+  .toc button span{font-size:12px;color:#888}
+  @media(min-width:700px){.toc{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <b>📚 開心學中英</b>
+  <span id="pageLabel">第 1 / 47 頁</span>
+</div>
+<div class="progress"><i id="bar" style="width:2%"></i></div>
+
+<div class="book">
+  <div class="page-card" id="pageCard">
+    <img id="pageImg" src="" alt="worksheet" onclick="nextPage()">
+    <div class="page-info">
+      <h2 id="pageTitle"></h2>
+      <p id="pageDesc"></p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-prev" id="prevBtn" onclick="prevPage()">← 上一頁</button>
+    <button class="btn btn-next" id="nextBtn" onclick="nextPage()">下一頁 →</button>
+  </div>
+  <div class="controls">
+    <button class="btn btn-print" onclick="printCurrent()">🖨️ 打印呢一頁</button>
+    <button class="btn btn-print" style="background:#FF9F45" onclick="printAllBook()">🖨️ 打印成套 47 頁</button>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="toc" id="toc"></div>
+  <p style="text-align:center;color:#999;font-size:12px;padding-bottom:20px">繁體正字版 | 44 張 Worksheet + 封面 + 目錄 + 獎勵頁 = 47 頁</p>
+</div>
+
+<script>
+const PAGES = [
+  {file:'00-COVER.jpg', title:'封面 - 開心學中英', desc:'Chinese & English Workbook | 44 張工作紙'},
+  {file:'01-CONTENTS.jpg', title:'目錄 Contents', desc:'㩒下面分類可以直接跳去嗰一章'},
+  // 中文 - 動物
+  {file:'CN-貓.jpg', title:'貓 maau1', desc:'動物 1/6 | 描一描 + 圈一圈 + 塗色'},
+  {file:'CN-狗.jpg', title:'狗 gau2', desc:'動物 2/6'},
+  {file:'CN-兔.jpg', title:'兔 tou3', desc:'動物 3/6'},
+  {file:'CN-豬.jpg', title:'豬 zyu1', desc:'動物 4/6 | 正字 豬'},
+  {file:'CN-虎.jpg', title:'虎 fu2', desc:'動物 5/6'},
+  {file:'CN-獅.jpg', title:'獅 si1', desc:'動物 6/6 | 正字 獅'},
+  // 中文 - 生果
+  {file:'CN-蘋果.jpg', title:'蘋果 ping4 gwo2', desc:'生果 1/6 | 正字 蘋果'},
+  {file:'CN-橙.jpg', title:'橙 caang2', desc:'生果 2/6'},
+  {file:'CN-提子.jpg', title:'提子 tai4 zi2', desc:'生果 3/6'},
+  {file:'CN-香蕉.jpg', title:'香蕉 hoeng1 ziu1', desc:'生果 4/6'},
+  {file:'CN-西瓜.jpg', title:'西瓜 sai1 gwaa1', desc:'生果 5/6'},
+  {file:'CN-士多啤梨.jpg', title:'士多啤梨 si6 do1 be1 lei2', desc:'生果 6/6'},
+  // 中文 - 顏色數字
+  {file:'CN-紅色.jpg', title:'紅色 hung4 sik1', desc:'顏色 1/3 | 正字 紅色'},
+  {file:'CN-黃色.jpg', title:'黃色 wong4 sik1', desc:'顏色 2/3 | 正字 黃色'},
+  {file:'CN-藍色.jpg', title:'藍色 laam4 sik1', desc:'顏色 3/3 | 正字 藍色'},
+  {file:'CN-一.jpg', title:'一 jat1', desc:'數字 1/3'},
+  {file:'CN-二.jpg', title:'二 ji6', desc:'數字 2/3'},
+  {file:'CN-三.jpg', title:'三 saam1', desc:'數字 3/3'},
+  // 英文 A-Z
+  {file:'EN-A.jpg', title:'A - Apple', desc:'英文 A-Z 1/26 | Phonics'},
+  {file:'EN-B.jpg', title:'B - Banana', desc:'英文 A-Z 2/26'},
+  {file:'EN-C.jpg', title:'C - Cat', desc:'英文 A-Z 3/26'},
+  {file:'EN-D.jpg', title:'D - Dog', desc:'英文 A-Z 4/26'},
+  {file:'EN-E.jpg', title:'E - Elephant', desc:'英文 A-Z 5/26'},
+  {file:'EN-F.jpg', title:'F - Fish', desc:'英文 A-Z 6/26'},
+  {file:'EN-G.jpg', title:'G - Grapes', desc:'英文 A-Z 7/26'},
+  {file:'EN-H.jpg', title:'H - House', desc:'英文 A-Z 8/26'},
+  {file:'EN-I.jpg', title:'I - Ice Cream', desc:'英文 A-Z 9/26'},
+  {file:'EN-J.jpg', title:'J - Juice', desc:'英文 A-Z 10/26'},
+  {file:'EN-K.jpg', title:'K - Kite', desc:'英文 A-Z 11/26'},
+  {file:'EN-L.jpg', title:'L - Lion', desc:'英文 A-Z 12/26'},
+  {file:'EN-M.jpg', title:'M - Moon', desc:'英文 A-Z 13/26'},
+  {file:'EN-N.jpg', title:'N - Nose', desc:'英文 A-Z 14/26'},
+  {file:'EN-O.jpg', title:'O - Orange', desc:'英文 A-Z 15/26'},
+  {file:'EN-P.jpg', title:'P - Pig', desc:'英文 A-Z 16/26'},
+  {file:'EN-Q.jpg', title:'Q - Queen', desc:'英文 A-Z 17/26'},
+  {file:'EN-R.jpg', title:'R - Rabbit', desc:'英文 A-Z 18/26'},
+  {file:'EN-S.jpg', title:'S - Sun', desc:'英文 A-Z 19/26'},
+  {file:'EN-T.jpg', title:'T - Tiger', desc:'英文 A-Z 20/26'},
+  {file:'EN-U.jpg', title:'U - Umbrella', desc:'英文 A-Z 21/26'},
+  {file:'EN-V.jpg', title:'V - Violin', desc:'英文 A-Z 22/26'},
+  {file:'EN-W.jpg', title:'W - Watermelon', desc:'英文 A-Z 23/26'},
+  {file:'EN-X.jpg', title:'X - Box', desc:'英文 A-Z 24/26'},
+  {file:'EN-Y.jpg', title:'Y - Yellow', desc:'英文 A-Z 25/26'},
+  {file:'EN-Z.jpg', title:'Z - Zoo', desc:'英文 A-Z 26/26'},
+  {file:'47-REWARD.jpg', title:'我做到了! I Did It!', desc:'獎勵頁 | 完成 44 張，貼返粒星星啦!'},
+];
+
+let idx = 0;
+
+function render(){
+  const p = PAGES[idx];
+  document.getElementById('pageImg').src = p.file;
+  document.getElementById('pageImg').onerror = function(){ this.src = 'https://via.placeholder.com/800x1100?text=' + encodeURIComponent(p.title); };
+  document.getElementById('pageTitle').textContent = p.title;
+  document.getElementById('pageDesc').textContent = p.desc;
+  document.getElementById('pageLabel').textContent = '第 ' + (idx+1) + ' / ' + PAGES.length + ' 頁';
+  document.getElementById('bar').style.width = ((idx+1)/PAGES.length*100) + '%';
+  document.getElementById('prevBtn').disabled = idx===0;
+  document.getElementById('nextBtn').disabled = idx===PAGES.length-1;
+  document.getElementById('nextBtn').textContent = idx===PAGES.length-1 ? '已經係最後一頁 🎉' : '下一頁 →';
+  document.getElementById('dots').innerHTML = PAGES.map((_,i)=>`<div class="dot ${i===idx?'active':''}" onclick="goTo(${i})">${i+1}</div>`).join('');
+  window.scrollTo({top:0, behavior:'smooth'});
+  // 記住睇到邊，refresh 都唔會唔見
+  try{ localStorage.setItem('storybook_idx', idx); }catch(e){}
+}
+
+function nextPage(){ if(idx < PAGES.length-1){ idx++; render(); } }
+function prevPage(){ if(idx > 0){ idx--; render(); } }
+function goTo(i){ idx = i; render(); }
+
+// 鍵盤 / 左右掃都得
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowRight') nextPage();
+  if(e.key==='ArrowLeft') prevPage();
+});
+let startX = 0;
+document.addEventListener('touchstart', e=>{ startX = e.touches[0].clientX; });
+document.addEventListener('touchend', e=>{
+  const dx = e.changedTouches[0].clientX - startX;
+  if(dx < -50) nextPage();
+  if(dx > 50) prevPage();
+});
+
+function printCurrent(){
+  const win = window.open('', '_blank');
+  if(!win){ alert('請允許彈出式視窗'); return; }
+  win.document.write(`<html><head><title>打印</title><style>@page{size:A4 portrait;margin:0} img{width:210mm;height:297mm;object-fit:contain}</style></head><body><img src="${PAGES[idx].file}" onload="setTimeout(()=>window.print(),300)"></body></html>`);
+  win.document.close();
+}
+
+function printAllBook(){
+  const win = window.open('', '_blank');
+  if(!win){ alert('請允許彈出式視窗'); return; }
+  const imgs = PAGES.map(p=>`<div style="page-break-after:always"><img src="${p.file}" style="width:210mm;height:297mm;object-fit:contain"></div>`).join('');
+  win.document.write(`<html><head><title>打印成套</title><style>@page{size:A4 portrait;margin:0}</style></head><body>${imgs}<script>window.onload=()=>setTimeout(()=>window.print(),800)<\/script></body></html>`);
+  win.document.close();
+}
+
+// 目錄分類
+const TOC = [
+  {t:'封面 + 目錄', s:'p.1-2', i:0},
+  {t:'🐱 動物', s:'p.3-8', i:2},
+  {t:'🍎 生果', s:'p.9-14', i:8},
+  {t:'🎨 顏色 + 數字', s:'p.15-20', i:14},
+  {t:'🔤 英文 A-Z', s:'p.21-46', i:20},
+  {t:'🏆 獎勵頁', s:'p.47', i:46},
+];
+document.getElementById('toc').innerHTML = TOC.map(c=>`<button onclick="goTo(${c.i})"><b>${c.t}</b><span>${c.s} | 㩒入去</span></button>`).join('');
+
+// 還原上次睇到邊
+try{ const saved = parseInt(localStorage.getItem('storybook_idx')); if(!isNaN(saved)) idx = saved; }catch(e){}
+render();
+</script>
+</body>
+</html>
